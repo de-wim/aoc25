@@ -1,0 +1,5 @@
+*.ali
+*.o
+*.exe
+aoc25-rs/target
+.compile_commands.log

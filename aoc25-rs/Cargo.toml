@@ -1,0 +1,15 @@
+[package]
+name = "aoc25-rs"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+
+# Optional: the default library (if you have one)
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "day6"
+path = "src/bin/day6.rs"
+
