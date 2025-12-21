@@ -7,6 +7,8 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 )
 
 type Point struct {
@@ -105,7 +107,7 @@ func (b *Bitmap) Floodfill(x, y uint64, t Tile) {
 				nPromille := 1000 * count / totalCount
 				if promille != nPromille {
 					promille = nPromille
-					fmt.Printf("fill %d.%d%% done\n", promille/10, promille%10)
+					fmt.Printf("fill %d.%d%% done, queue is %d long (%d MiB)\n", promille/10, promille%10, len(q), len(q)*16/1024/1024)
 				}
 			}
 		}
@@ -159,7 +161,7 @@ func main() {
 	fmt.Printf("min = %v\n", min)
 	fmt.Printf("max = %v\n", max)
 
-	floor := NewBitmap(max.x-min.x+1, max.y-min.y+1, min)
+	floor := NewBitmap(max.x+2, max.y+2, Point{min.x - 1, min.y - 1})
 
 	for i, p := range points {
 		floor.Set(p.x, p.y, TileRed)
@@ -180,6 +182,87 @@ func main() {
 
 	fmt.Printf("%d total pixels\n", len(floor.bitmap)*len(floor.bitmap[0]))
 	floor.Floodfill(min.x-1, min.y-1, TileWhite)
+
+	max_surface := atomic.Uint64{}
+
+	checkTile := func(i int, p1 Point, wg *sync.WaitGroup) {
+		dec := 0
+		for j, p2 := range points {
+			ndec := 20 * j / len(points)
+			if ndec > dec {
+				dec = ndec
+				fmt.Printf("%d: %d%% done\n", i, dec*5)
+			}
+			l := Max(p1.x, p2.x) - Min(p1.x, p2.x) + 1
+			h := Max(p1.y, p2.y) - Min(p1.y, p2.y) + 1
+			surface := l * h
+
+			if surface < max_surface.Load() {
+				continue // No point in validating this rectangle as it can never outperform our current best result
+			}
+
+			//fmt.Printf("point %d.%d / %d: checking surface of %d\n", i, j, len(points), surface)
+			all_good := true
+			checked := 0
+			for y := Min(p1.y, p2.y); y <= Max(p1.y, p2.y); y++ {
+				for x := Min(p1.x, p2.x); x <= Max(p1.x, p2.x); x++ {
+					checked++
+					if floor.Get(x, y) == TileWhite {
+						//fmt.Printf("rejected after %d tiles\n", checked)
+						all_good = false
+						break
+					}
+				}
+				if !all_good {
+					break
+				}
+			}
+
+			if all_good {
+				for {
+					mx := max_surface.Load()
+					if surface > mx {
+						if max_surface.CompareAndSwap(mx, surface) {
+							fmt.Printf("%d: new max surface %d\n", i, surface)
+							break
+						}
+					}
+				}
+			}
+		}
+		fmt.Printf("%d: point finished\n", i)
+		wg.Done()
+	}
+
+	wg := &sync.WaitGroup{}
+	wg.Add(len(points))
+	for i, p1 := range points {
+		go checkTile(i, p1, wg)
+	}
+
+	wg.Wait()
+	fmt.Println(max_surface.Load())
+
+	// for y := uint64(0); y <= max.y+2; y++ {
+	// 	for x := uint64(0); x <= max.x+2; x++ {
+	// 		t := floor.Get(x, y)
+	// 		switch t {
+	// 		case TileGreen:
+	// 			fmt.Print("X")
+	// 		case TileOutOfRange:
+	// 			fmt.Print("-")
+	// 		case TileRed:
+	// 			fmt.Print("#")
+	// 		case TileUnknown:
+	// 			fmt.Print("?")
+	// 		case TileWhite:
+	// 			fmt.Print(".")
+	// 		default:
+	// 			fmt.Print("!")
+	// 		}
+	// 	}
+	// 	fmt.Println()
+	// }
 }
 
 func Min(a, b uint64) uint64 {
