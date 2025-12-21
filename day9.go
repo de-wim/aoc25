@@ -174,7 +174,7 @@ func main() {
 		for x := Min(p.x, prevPoint.x); x <= Max(p.x, prevPoint.x); x++ {
 			for y := Min(p.y, prevPoint.y); y <= Max(p.y, prevPoint.y); y++ {
 				if floor.Get(x, y) == TileUnknown {
-					floor.Set(x, y, TileGreen)
+					floor.Set(x, y, TileRed)
 				}
 			}
 		}
@@ -182,6 +182,24 @@ func main() {
 
 	fmt.Printf("%d total pixels\n", len(floor.bitmap)*len(floor.bitmap[0]))
 	floor.Floodfill(min.x-1, min.y-1, TileWhite)
+
+	// for x := min.x; x <= max.x; x++ {
+	// 	paint := false
+	// 	for y := min.y; y <= max.y; y++ {
+	// 		if paint && floor.Get(x, y) == TileUnknown {
+	// 			floor.Set(x, y, TileGreen)
+	// 		}
+	// 		if !paint && floor.Get(x, y) == TileRed {
+	// 			paint = true
+	// 		} else if paint && floor.Get(x, y) == TileRed {
+	// 			paint = false
+	// 		}
+	// 	}
+	// 	if x%10000 == 0 {
+	// 		fmt.Printf("green paiting %0.1f%%\n", 100*float64(x-min.x)/float64(max.x-min.x))
+	// 	}
+	// }
+	// fmt.Printf("green painting done\n")
 
 	max_surface := atomic.Uint64{}
 
@@ -191,7 +209,7 @@ func main() {
 			ndec := 20 * j / len(points)
 			if ndec > dec {
 				dec = ndec
-				fmt.Printf("%d: %d%% done\n", i, dec*5)
+				//fmt.Printf("%d: %d%% done\n", i, dec*5)
 			}
 			l := Max(p1.x, p2.x) - Min(p1.x, p2.x) + 1
 			h := Max(p1.y, p2.y) - Min(p1.y, p2.y) + 1
@@ -201,14 +219,10 @@ func main() {
 				continue // No point in validating this rectangle as it can never outperform our current best result
 			}
 
-			//fmt.Printf("point %d.%d / %d: checking surface of %d\n", i, j, len(points), surface)
 			all_good := true
-			checked := 0
 			for y := Min(p1.y, p2.y); y <= Max(p1.y, p2.y); y++ {
 				for x := Min(p1.x, p2.x); x <= Max(p1.x, p2.x); x++ {
-					checked++
-					if floor.Get(x, y) == TileWhite {
-						//fmt.Printf("rejected after %d tiles\n", checked)
+					if floor.Get(x, y) == TileUnknown {
 						all_good = false
 						break
 					}
@@ -226,6 +240,8 @@ func main() {
 							fmt.Printf("%d: new max surface %d\n", i, surface)
 							break
 						}
+					} else {
+						break
 					}
 				}
 			}
